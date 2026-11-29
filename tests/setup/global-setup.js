@@ -11,6 +11,8 @@ module.exports = async () => {
 
   // Retentativas de webhook mais rápidas só no ambiente de teste
   process.env.WEBHOOK_INTERVALO_BASE_MS = process.env.WEBHOOK_INTERVALO_BASE_MS || '50';
+  // Limpeza de chaves de idempotência expiradas a cada 200 ms (CT-IDE-07/08 não esperam 10 min)
+  process.env.IDEMPOTENCIA_LIMPEZA_INTERVALO_MS = process.env.IDEMPOTENCIA_LIMPEZA_INTERVALO_MS || '200';
   // O receptor de webhook falso escuta em 127.0.0.1: só esse host interno é liberado (RN-16)
   process.env.WEBHOOK_HOSTS_PERMITIDOS = process.env.WEBHOOK_HOSTS_PERMITIDOS || '127.0.0.1';
 

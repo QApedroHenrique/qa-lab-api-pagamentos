@@ -1,4 +1,5 @@
 const db = require('../helpers/db');
+const { aguardarAte } = require('../helpers/esperar');
 const { criarConta, criarContaComSaldo, transferir, consultarSaldo, novaChave } = require('../helpers/fabricas');
 
 afterAll(() => db.fechar());
@@ -95,6 +96,54 @@ describe('Idempotência das transferências (header Idempotency-Key)', () => {
     const b = await transferir({ origem: origem.id, destino: destino.id, valor: 1000 });
 
     expect(a.resposta.data.id).not.toBe(b.resposta.data.id);
+    expect(await consultarSaldo(origem.id)).toBe(8000);
+  });
+});
+
+describe('Idempotência — janela de 24 h (RN-08)', () => {
+  // Na suíte, a limpeza roda a cada 200 ms (global-setup). As chaves são "envelhecidas" no banco.
+  const existentes = async (chaves) =>
+    (await db.consultar('SELECT chave FROM chaves_idempotencia WHERE chave = ANY($1)', [chaves])).map((l) => l.chave);
+
+  test('[CT-IDE-07] chave com mais de 24 h é removida pela limpeza e passa a valer como nova', async () => {
+    const origem = await criarContaComSaldo(10000);
+    const destino = await criarConta();
+    const chave = novaChave();
+    const original = await transferir({ origem: origem.id, destino: destino.id, valor: 1000, chave });
+
+    await db.envelhecerChave(chave, 25);
+    await aguardarAte(() => existentes([chave]), (restantes) => restantes.length === 0, {
+      descricao: 'a limpeza remover a chave expirada',
+    });
+    const depois = await transferir({ origem: origem.id, destino: destino.id, valor: 1000, chave });
+
+    expect(depois.resposta.status).toBe(201);
+    expect(depois.resposta.headers['idempotency-replayed']).toBeUndefined();
+    expect(depois.resposta.data.id).not.toBe(original.resposta.data.id);
+    expect(await consultarSaldo(origem.id)).toBe(8000); // documentado: chave expirada debita de novo
+  });
+
+  test('[CT-IDE-08] chave com menos de 24 h sobrevive à limpeza e continua devolvendo a resposta original', async () => {
+    const origem = await criarContaComSaldo(10000);
+    const destino = await criarConta();
+    const chave = novaChave();
+    const sentinela = novaChave(); // expirada: quando ela sumir, uma limpeza com certeza rodou
+    const original = await transferir({ origem: origem.id, destino: destino.id, valor: 1000, chave });
+    await transferir({ origem: origem.id, destino: destino.id, valor: 1000, chave: sentinela });
+
+    await db.envelhecerChave(chave, 23);
+    await db.envelhecerChave(sentinela, 25);
+    const restantes = await aguardarAte(
+      () => existentes([chave, sentinela]),
+      (linhas) => !linhas.includes(sentinela),
+      { descricao: 'a limpeza remover a chave sentinela' },
+    );
+    const repeticao = await transferir({ origem: origem.id, destino: destino.id, valor: 1000, chave });
+
+    expect(restantes).toEqual([chave]);
+    expect(repeticao.resposta.status).toBe(201);
+    expect(repeticao.resposta.headers['idempotency-replayed']).toBe('true');
+    expect(repeticao.resposta.data).toEqual(original.resposta.data);
     expect(await consultarSaldo(origem.id)).toBe(8000);
   });
 });

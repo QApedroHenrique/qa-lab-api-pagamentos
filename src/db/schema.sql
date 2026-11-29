@@ -45,6 +45,9 @@ CREATE TABLE IF NOT EXISTS chaves_idempotencia (
   criada_em        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- A chave vale por no mínimo 24 h (RN-08): a limpeza periódica remove as mais antigas por este índice.
+CREATE INDEX IF NOT EXISTS idx_chaves_idempotencia_criada_em ON chaves_idempotencia (criada_em);
+
 -- Eventos PIX recebidos do provedor (garante que o mesmo evento não credita duas vezes)
 CREATE TABLE IF NOT EXISTS eventos_pix_recebidos (
   evento_id    TEXT PRIMARY KEY,

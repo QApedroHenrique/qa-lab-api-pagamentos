@@ -5,9 +5,11 @@ const express = require('express');
 const swaggerUi = require('swagger-ui-express');
 const YAML = require('yaml');
 
+const config = require('./config');
 const { pool } = require('./db/pool');
 const { exigirToken } = require('./middlewares/autenticacao');
 const { rotaNaoEncontrada, tratarErros } = require('./middlewares/erros');
+const { limitarRequisicoesSimultaneas } = require('./middlewares/sobrecarga');
 
 const especificacao = YAML.parse(
   fs.readFileSync(path.join(__dirname, '..', 'openapi', 'openapi.yaml'), 'utf8'),
@@ -24,6 +26,9 @@ function criarApp() {
     res.set('X-Request-Id', req.id);
     next();
   });
+
+  // RN-17: antes de ler o corpo, para a recusa sair barata
+  app.use(limitarRequisicoesSimultaneas(config.maxRequisicoesSimultaneas));
 
   // Guarda o corpo BRUTO: a assinatura HMAC dos webhooks é calculada sobre os bytes exatos recebidos
   app.use(

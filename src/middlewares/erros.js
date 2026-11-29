@@ -1,4 +1,5 @@
-const { ErroApi } = require('../utils/erros');
+const { ErroApi, erros } = require('../utils/erros');
+const { ehEsperaPorConexaoEsgotada } = require('../db/pool');
 
 function rotaNaoEncontrada(req, res) {
   res.status(404).json({
@@ -17,6 +18,11 @@ function tratarErros(erro, req, res, next) {
     return res.status(400).json({
       erro: { codigo: 'JSON_INVALIDO', mensagem: 'O corpo da requisição não é um JSON válido.' },
     });
+  }
+
+  // RN-17: nenhuma conexão do banco ficou livre a tempo. Nada foi gravado: o cliente pode repetir.
+  if (ehEsperaPorConexaoEsgotada(erro)) {
+    return res.status(503).set('Retry-After', '1').json(erros.sobrecarga().paraJson());
   }
 
   if (erro.type === 'entity.too.large') {

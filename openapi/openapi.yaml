@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: API de Pagamentos — QA Lab (fictícia)
-  version: 1.1.0
+  version: 1.2.0
   summary: Carteira digital fictícia criada para demonstrar testes de API e integrações.
   description: |
     API **100% fictícia**, criada do zero como objeto de teste de um portfólio de QA.
@@ -65,6 +65,7 @@ paths:
             schema: { $ref: '#/components/schemas/TokenRequisicao' }
             example: { client_id: qa-lab, client_secret: segredo-local-123 }
       responses:
+        '503': { $ref: '#/components/responses/Sobrecarga' }
         '200':
           description: Token gerado
           content:
@@ -88,6 +89,7 @@ paths:
             schema: { $ref: '#/components/schemas/NovaConta' }
             example: { nome: Maria Fictícia, documento: '52998224725' }
       responses:
+        '503': { $ref: '#/components/responses/Sobrecarga' }
         '201':
           description: Conta criada. O header `Location` aponta para a nova conta.
           headers:
@@ -109,6 +111,7 @@ paths:
       summary: Consulta uma conta e seu saldo
       parameters: [{ $ref: '#/components/parameters/IdPath' }]
       responses:
+        '503': { $ref: '#/components/responses/Sobrecarga' }
         '200':
           description: Conta encontrada
           content:
@@ -129,6 +132,7 @@ paths:
           description: Quantidade máxima de lançamentos (padrão 50)
           schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
       responses:
+        '503': { $ref: '#/components/responses/Sobrecarga' }
         '200':
           description: Extrato
           content:
@@ -147,6 +151,7 @@ paths:
         devolve **a mesma resposta** (com o header `Idempotency-Replayed: true`) e **não**
         debita a conta de novo. Usar a mesma chave com um corpo diferente retorna `422`.
         Respostas de erro não ficam gravadas: depois de um erro, a mesma chave pode ser usada de novo.
+        A chave vale por **no mínimo 24 horas**; depois disso pode ser removida e passa a valer como nova.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -158,6 +163,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/NovaTransferencia' }
       responses:
+        '503': { $ref: '#/components/responses/Sobrecarga' }
         '201':
           description: Transferência concluída (ou repetição de uma já concluída)
           headers:
@@ -181,6 +187,7 @@ paths:
       summary: Consulta uma transferência
       parameters: [{ $ref: '#/components/parameters/IdPath' }]
       responses:
+        '503': { $ref: '#/components/responses/Sobrecarga' }
         '200':
           description: Transferência encontrada
           content:
@@ -196,6 +203,7 @@ paths:
       summary: Estorna uma transferência concluída
       parameters: [{ $ref: '#/components/parameters/IdPath' }]
       responses:
+        '503': { $ref: '#/components/responses/Sobrecarga' }
         '200':
           description: Transferência estornada (status `ESTORNADA`)
           content:
@@ -236,6 +244,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/EventoPix' }
       responses:
+        '503': { $ref: '#/components/responses/Sobrecarga' }
         '200':
           description: Evento processado (`PROCESSADO`) ou já recebido antes (`JA_PROCESSADO`)
           content:
@@ -260,6 +269,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/NovaAssinatura' }
       responses:
+        '503': { $ref: '#/components/responses/Sobrecarga' }
         '201':
           description: Assinatura criada
           content:
@@ -274,6 +284,7 @@ paths:
       summary: Remove uma assinatura
       parameters: [{ $ref: '#/components/parameters/IdPath' }]
       responses:
+        '503': { $ref: '#/components/responses/Sobrecarga' }
         '204': { description: Removida }
         '400': { $ref: '#/components/responses/IdInvalido' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
@@ -285,6 +296,7 @@ paths:
       summary: Histórico de entregas (inclui retentativas)
       parameters: [{ $ref: '#/components/parameters/IdPath' }]
       responses:
+        '503': { $ref: '#/components/responses/Sobrecarga' }
         '200':
           description: Lista de entregas
           content:
@@ -352,6 +364,13 @@ components:
           schema: { $ref: '#/components/schemas/Erro' }
     NaoEncontrado:
       description: Recurso não encontrado (`NAO_ENCONTRADO`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    Sobrecarga:
+      description: API no limite da capacidade (`SERVICO_SOBRECARREGADO`). Nada foi feito; tente de novo depois de `Retry-After` segundos
+      headers:
+        Retry-After: { schema: { type: string, enum: ['1'] } }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Erro' }

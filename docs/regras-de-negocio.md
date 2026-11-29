@@ -87,7 +87,9 @@ O provedor PIX (fictício) avisa a API que uma conta recebeu dinheiro, chamando 
 - **Decisão explícita:** como o erro não fica gravado, um `422 SALDO_INSUFICIENTE` repetido com a mesma
   chave depois de um depósito vira `201` (coberto por CT-IDE-05). É o comportamento desejado: a operação
   nunca aconteceu, então a nova tentativa é legítima.
-- As chaves **não expiram** (sem TTL). Ver [limitações conhecidas](arquitetura.md#7-limitações-conhecidas-e-próximos-passos).
+- A chave vale por **no mínimo 24 horas** (`IDEMPOTENCIA_RETENCAO_HORAS`). Uma limpeza periódica (a cada 10 min)
+  remove as mais antigas, em lotes; uma chave removida é tratada como **nova** (CT-IDE-07, CT-IDE-08).
+  "No mínimo" porque, entre a chave completar 24 h e a próxima limpeza, ela ainda vale.
 
 ## RN-09 — Estorno
 
@@ -162,3 +164,17 @@ crédito de PIX duplicado ou travamento (*deadlock*) em transferências cruzadas
 - Formas alternativas de escrever o IP (`http://2130706433`, `http://0x7f.1`) são normalizadas antes da checagem.
 - Exceção configurável por ambiente: `WEBHOOK_HOSTS_PERMITIDOS` (hosts separados por vírgula).
   A suíte de testes libera apenas `127.0.0.1`, onde roda o receptor falso.
+
+## RN-17 — Proteção contra sobrecarga
+
+Origem: achado A-1 do [teste de performance](https://github.com/QApedroHenrique/qa-lab-performance-k6/blob/main/docs/relatorio-de-resultados.md):
+saturada, a API aceitava tudo, a fila crescia sem limite e a memória subia.
+
+- Com **`MAX_REQUISICOES_SIMULTANEAS`** (padrão **200**) requisições em andamento, a próxima recebe na hora
+  **503 `SERVICO_SOBRECARREGADO`** com o header **`Retry-After: 1`**, sem ler o corpo nem tocar no banco.
+- Se nenhuma conexão com o banco ficar livre em **`ESPERA_MAXIMA_CONEXAO_MS`** (padrão **2.000 ms**), a resposta é a mesma.
+- A requisição recusada **não tem efeito**: nada é gravado, e a mesma `Idempotency-Key` pode ser usada de novo.
+- `GET /saude` fica fora do limite.
+- Por que 200: na vazão máxima medida (~1.500 operações/s), 200 requisições na fila esperam ~130 ms, dentro do SLO
+  de leitura (200 ms). Acima disso, esperar mais só piora a experiência de todos.
+

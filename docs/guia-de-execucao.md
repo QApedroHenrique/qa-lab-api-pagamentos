@@ -121,6 +121,11 @@ Todas as variáveis estão em [`.env.example`](../.env.example). Sem `.env`, a A
 | `WEBHOOK_HOSTS_PERMITIDOS` | vazio (`127.0.0.1` nos testes) | Hosts internos liberados no cadastro de webhook (RN-16) |
 | `NODE_ENV` | — | Com `production`, exige `JWT_SECRET`, `API_CLIENT_SECRET` e `PIX_WEBHOOK_SECRET` próprios (RN-15) |
 | `PERMITIR_LIMPEZA_BANCO` | — | `true` libera a limpeza do banco pela suíte quando o host não é local |
+| `MAX_REQUISICOES_SIMULTANEAS` | `200` | Acima disso, 503 `SERVICO_SOBRECARREGADO` (RN-17) |
+| `DB_POOL_MAX` | `20` | Conexões com o banco |
+| `ESPERA_MAXIMA_CONEXAO_MS` | `2000` | Espera máxima por uma conexão livre antes do 503 (RN-17) |
+| `IDEMPOTENCIA_RETENCAO_HORAS` | `24` | Janela mínima da `Idempotency-Key` (RN-08) |
+| `IDEMPOTENCIA_LIMPEZA_INTERVALO_MS` | `600000` (200 nos testes) | Intervalo da limpeza de chaves expiradas |
 
 ## 8. Problemas comuns
 

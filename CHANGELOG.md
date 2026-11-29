@@ -2,6 +2,26 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [1.2.0] — 2026-11-28
+
+Ajustes a partir do [teste de performance com k6](https://github.com/QApedroHenrique/qa-lab-performance-k6),
+que mediu a versão 1.1.0. Nenhum era defeito funcional: o dinheiro esteve certo o tempo todo.
+
+### Adicionado
+- **RN-17 — proteção contra sobrecarga (achado A-1):** com 200 requisições em andamento
+  (`MAX_REQUISICOES_SIMULTANEAS`), a próxima recebe na hora 503 `SERVICO_SOBRECARREGADO` com `Retry-After: 1`;
+  o mesmo vale para espera por conexão do banco acima de `ESPERA_MAXIMA_CONEXAO_MS` (CT-CNC-06, CT-CNC-07).
+  Antes, saturada, a API aceitava tudo: a latência ia a ~6 s e a memória subia de ~170 para 409 MB.
+- **RN-08 — janela da `Idempotency-Key` (achado A-2):** a chave vale por no mínimo 24 h e uma limpeza periódica
+  remove as antigas, em lotes, com índice em `criada_em` (CT-IDE-07, CT-IDE-08). Antes, a tabela crescia
+  ~550 bytes por transferência, para sempre. Resolve a limitação conhecida nº 4.
+
+### Alterado
+- **Transferência e estorno gravam numa única instrução SQL (achado A-3):** com as contas travadas, a transferência
+  ia 7 vezes ao banco antes do COMMIT; agora vai 1. Menos tempo com o lock aberto = fila menor quando muitas
+  transferências disputam a mesma conta. O lock continua em ordem fixa por id; nenhuma regra de saldo mudou.
+- Contrato 1.2.0: resposta `503` em todas as operações; janela de 24 h na descrição de `POST /transferencias`.
+
 ## [1.1.0] — 2026-11-26
 
 Aplicação de uma revisão externa da arquitetura.

@@ -2,6 +2,7 @@ const config = require('./config');
 const { criarApp } = require('./app');
 const { migrar } = require('./db/migrate');
 const { pool } = require('./db/pool');
+const { agendarLimpeza } = require('./servicos/idempotencia');
 
 /** Valida a configuração, aplica o schema e sobe o servidor HTTP. Retorna o servidor (usado também pelo setup dos testes). */
 async function iniciar(porta = config.porta) {
@@ -9,7 +10,11 @@ async function iniciar(porta = config.porta) {
   await migrar();
   const app = criarApp();
   return new Promise((resolve) => {
-    const servidor = app.listen(porta, () => resolve(servidor));
+    const servidor = app.listen(porta, () => {
+      const pararLimpeza = agendarLimpeza(); // RN-08: chaves de idempotência expiram
+      servidor.on('close', pararLimpeza);
+      resolve(servidor);
+    });
   });
 }
 

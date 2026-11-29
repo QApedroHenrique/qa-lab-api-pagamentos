@@ -32,6 +32,8 @@ const erros = {
     new ErroApi(404, 'NAO_ENCONTRADO', `${recurso} não encontrado(a).`),
   conflito: (codigo, mensagem) => new ErroApi(409, codigo, mensagem),
   regraNegocio: (codigo, mensagem) => new ErroApi(422, codigo, mensagem),
+  sobrecarga: () =>
+    new ErroApi(503, 'SERVICO_SOBRECARREGADO', 'A API está no limite da capacidade. Tente de novo em instantes.'),
 };
 
 module.exports = { ErroApi, erros };

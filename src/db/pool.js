@@ -1,7 +1,18 @@
 const { Pool } = require('pg');
 const config = require('../config');
 
-const pool = new Pool({ connectionString: config.databaseUrl, max: 20 });
+// connectionTimeoutMillis limita a espera por uma conexão livre do pool (RN-17): sem ele, sob
+// sobrecarga, a requisição espera na fila indefinidamente.
+const pool = new Pool({
+  connectionString: config.databaseUrl,
+  max: config.tamanhoPoolBanco,
+  connectionTimeoutMillis: config.esperaMaximaConexaoMs,
+});
+
+/** O pg sinaliza a espera esgotada só pela mensagem (fila do pool cheia ou conexão nova lenta demais). */
+function ehEsperaPorConexaoEsgotada(erro) {
+  return /timeout exceeded when trying to connect|connection timeout/i.test(erro?.message || '');
+}
 
 /**
  * Executa uma função dentro de uma transação de banco.
@@ -29,4 +40,4 @@ async function emTransacao(fn) {
   }
 }
 
-module.exports = { pool, emTransacao };
+module.exports = { pool, emTransacao, ehEsperaPorConexaoEsgotada };

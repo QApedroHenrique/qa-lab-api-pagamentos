@@ -8,7 +8,7 @@ de testes automatizados.**
 
 [![Testes](https://github.com/QApedroHenrique/qa-lab-api-pagamentos/actions/workflows/testes.yml/badge.svg)](https://github.com/QApedroHenrique/qa-lab-api-pagamentos/actions/workflows/testes.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
-![Jest](https://img.shields.io/badge/Jest-183_testes-C21325?logo=jest&logoColor=white)
+![Jest](https://img.shields.io/badge/Jest-187_testes-C21325?logo=jest&logoColor=white)
 ![Postman](https://img.shields.io/badge/Postman-Newman-FF6C37?logo=postman&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white)
@@ -30,7 +30,7 @@ de testes automatizados.**
 > **Meu trabalho como QA é garantir que isso não aconteça.**
 
 Para mostrar como faço isso, criei um **sistema de pagamentos de mentira** (PIX, transferências e estornos,
-com dados 100% fictícios) e um conjunto de **183 testes automáticos** que verificam o tempo todo se ele
+com dados 100% fictícios) e um conjunto de **187 testes automáticos** que verificam o tempo todo se ele
 se comporta bem. Por exemplo:
 
 - 💸 **Dá para pagar duas vezes sem querer?** Não: repetir a mesma operação não cobra de novo.
@@ -53,7 +53,7 @@ de cada teste, sem precisar instalar nada.
 | | |
 |---|---|
 | **O que é** | Uma API de pagamentos **fictícia**, criada do zero como sistema sob teste, e toda a estratégia de QA em volta dela |
-| **Testes automatizados** | **183 testes** (110 casos documentados) em Jest: funcionais, contrato, segurança, concorrência e validação SQL |
+| **Testes automatizados** | **187 testes** (114 casos documentados) em Jest: funcionais, contrato, segurança, concorrência e validação SQL |
 | **Regressão Postman** | **21 requisições encadeadas / 114 asserções**, rodando pelo Newman |
 | **Qualidade dos testes** | **8 de 8 bugs inseridos de propósito foram detectados** ([teste de mutação](docs/relatorio-de-execucao.md#teste-de-mutação-manual)) |
 | **Documentação** | Plano de teste, regras de negócio, casos com rastreabilidade, arquitetura, OpenAPI + Swagger |
@@ -89,15 +89,15 @@ creditado sem existir ou dado pessoal vazado.
 | Contas | 22 | CPF por partição de equivalência, nome por valor-limite, duplicidade |
 | Extrato | 11 | Ordem dos lançamentos, limite de paginação (0/1/100/101) |
 | Transferências | 28 | Valor-limite (0, 1, R$ 10.000,00, +1 centavo), tabela de decisão |
-| Idempotência | 6 | Mesma chave = mesma resposta e débito único, conferido via SQL |
+| Idempotência | 8 | Mesma chave = mesma resposta e débito único, conferido via SQL; janela de 24 h |
 | Estornos | 7 | Transição de estado, estorno duplicado, destino sem saldo |
 | Webhook de entrada (PIX) | 20 | Assinatura HMAC, corpo adulterado, replay (5 min), evento repetido |
 | Webhooks de saída | 17 | Payload, assinatura, **retentativas com 500/503**, parceiro fora do ar |
 | Contrato (OpenAPI) | 13 | Toda resposta validada contra o `openapi.yaml`, a mesma doc publicada |
 | Segurança | 32 | Rotas protegidas, **LGPD (CPF nunca exposto)**, SQL injection, **SSRF**, segredos em produção |
-| Concorrência | 5 | **10 transferências simultâneas**, mesma chave em paralelo, deadlock |
+| Concorrência | 7 | **10 transferências simultâneas**, mesma chave em paralelo, deadlock, **sobrecarga (503)** |
 | Dados (SQL) | 7 | Saldo × livro-razão, conservação do dinheiro, PIX creditado uma vez |
-| **Total** | **183** | |
+| **Total** | **187** | |
 
 ---
 
@@ -189,7 +189,7 @@ cd qa-lab-api-pagamentos
 
 docker compose up -d db   # PostgreSQL
 npm install
-npm test                  # sobe a API, limpa o banco e roda os 183 testes
+npm test                  # sobe a API, limpa o banco e roda os 187 testes
 ```
 
 | Comando | O que faz |

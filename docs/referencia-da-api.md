@@ -44,6 +44,7 @@
 | 422 | `CONTAS_IGUAIS` | Origem igual ao destino |
 | 422 | `CHAVE_IDEMPOTENCIA_REUTILIZADA` | Mesma `Idempotency-Key` com corpo diferente |
 | 500 | `ERRO_INTERNO` | Erro inesperado (sem detalhes internos; informe o `X-Request-Id`) |
+| 503 | `SERVICO_SOBRECARREGADO` | API no limite (RN-17). Nada foi feito: repita depois de `Retry-After` segundos, com a mesma `Idempotency-Key` |
 
 Exemplo:
 

@@ -144,7 +144,7 @@ sequenceDiagram
     C->>API: POST /transferencias (Idempotency-Key: K)
     API->>API: valida corpo e header (400 se inválido)
     API->>DB: BEGIN
-    API->>DB: INSERT chave K ... ON CONFLICT DO NOTHING
+    API->>DB: INSERT chave K ... ON CONFLICT DO NOTHING (devolve o now() da transação)
     alt chave K já existia
         DB-->>API: nenhuma linha inserida
         API->>DB: SELECT resposta guardada de K
@@ -153,8 +153,7 @@ sequenceDiagram
     else chave nova
         API->>DB: SELECT contas ... ORDER BY id FOR UPDATE
         API->>API: valida existência e saldo (404 / 422 → ROLLBACK)
-        API->>DB: INSERT transferência + 2 lançamentos + UPDATE saldos
-        API->>DB: guarda a resposta na chave K
+        API->>DB: UMA instrução: INSERT transferência + 2 UPDATE saldos + 2 lançamentos + resposta da chave K
         API->>DB: COMMIT
         API-->>C: 201 Created
         API--)W: publica transferencia.concluida (assíncrono)
@@ -263,6 +262,9 @@ e recebe 409 (CT-CNC-03).
 | **Produção não inicia com segredo padrão** | Os segredos locais estão no repositório: com eles, qualquer um forjaria tokens | CT-SEG-11, CT-SEG-12 |
 | **Bloqueio de destino interno nos webhooks** | A API faz requisições para a URL do parceiro; sem bloqueio, viraria proxy para a rede interna (SSRF) | CT-SEG-13 |
 | **ROLLBACK protegido em `emTransacao`** | Falha no ROLLBACK não esconde o erro original e a conexão quebrada é descartada do pool | — (revisão de código) |
+| **Limite de requisições em andamento (503 + `Retry-After`)** | Saturada, a API recusa cedo e barato em vez de enfileirar sem limite (latência de segundos, memória crescendo). Achado A-1 do teste de performance | CT-CNC-06, CT-CNC-07 |
+| **Escritas da transferência numa única instrução (CTE)** | Com as contas travadas, cada ida ao banco é fila para a mesma conta: de 7 idas com o lock aberto para 2. Achado A-3 | CT-CNC-01 a 04, CT-DAD-01 a 07 (corretude); p99 da conta disputada no k6 |
+| **Chave de idempotência expira (24 h)** | A tabela parava de crescer só com limpeza; ~550 bytes por transferência, para sempre. Achado A-2 | CT-IDE-07, CT-IDE-08 |
 | **Trava no `limparBanco()`** | O setup dos testes faz `TRUNCATE`: só roda em banco local ou com `PERMITIR_LIMPEZA_BANCO=true` | — (proteção da suíte) |
 
 ## 6. Arquitetura da automação
@@ -308,7 +310,7 @@ foram corrigidos (RN-15, RN-16, índices, `emTransacao`, trava do `limparBanco()
 | 1 | **Webhook de saída publicado em memória** depois do COMMIT | Se o processo cair entre o COMMIT e o `INSERT` em `entregas_webhook`, o evento some. Se cair no meio das retentativas, a entrega fica `PENDENTE` para sempre. "Nunca notificar algo desfeito" é garantido, mas "sempre notificar algo confirmado" **não** é | *Transactional outbox*: gravar a entrega na **mesma transação** da transferência e um *worker* processa as `PENDENTE` (inclusive as órfãs após reinício) | Matar o processo entre COMMIT e entrega; subir de novo e esperar a entrega chegar |
 | 2 | **Sem autorização por recurso** (BOLA, nº 1 do OWASP API Top 10) | Qualquer token válido lê qualquer conta, estorna qualquer transferência e apaga qualquer assinatura. A `Idempotency-Key` é global, quando deveria ser única por `(cliente, chave)` | Dono (`client_id`) em contas, transferências e assinaturas; filtro por dono em toda consulta; PK `(client_id, chave)` | Segundo cliente de teste: 404 ao acessar recurso do outro; mesma chave em clientes diferentes gera duas transferências |
 | 3 | **Anti-SSRF sem resolução de DNS** | Um domínio público que **resolve** para IP interno (ou *DNS rebinding*) passa pela checagem, que olha só o hostname | Resolver o DNS no cadastro **e** de novo na entrega, bloqueando IP interno; desativar redirecionamentos no `fetch` | Domínio de teste apontando para `127.0.0.1` |
-| 4 | **Chaves de idempotência não expiram** | A tabela cresce sem limite; uma chave reaproveitada meses depois ainda devolve a resposta antiga | TTL (ex.: 24 h) e rotina de limpeza; documentar a janela no contrato | Chave com `criada_em` antiga é aceita como nova |
+| 4 | ~~**Chaves de idempotência não expiram**~~ **Resolvida na 1.2.0** | — | Janela de 24 h e limpeza periódica (RN-08) | CT-IDE-07, CT-IDE-08 |
 | 5 | **Migrações não versionadas** (`CREATE TABLE IF NOT EXISTS` no start) | Uma coluna nova em tabela existente **nunca** é aplicada; várias instâncias subindo juntas aplicam o schema em paralelo | `node-pg-migrate` (ou similar) com migrações numeradas, executadas como passo de deploy, fora do start | CI aplica as migrações do zero e a partir da versão anterior |
 | 6 | **Sem *rate limit*** em `/auth/token` | Força bruta no `client_secret` | Limite por IP/cliente com 429 e `Retry-After` | N tentativas erradas → 429 |
 | 7 | **Extrato sem paginação por cursor** (só `limite`) | Lançamentos antigos ficam inacessíveis | Cursor opaco baseado em `id` (`?depois_de=`) | Percorrer todas as páginas e conferir soma com o saldo |

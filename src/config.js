@@ -42,6 +42,15 @@ const config = {
   // Exceções ao bloqueio anti-SSRF (RN-16): hosts internos liberados, separados por vírgula
   webhookHostsPermitidos: listaSeparadaPorVirgula(process.env.WEBHOOK_HOSTS_PERMITIDOS),
 
+  // Proteção contra sobrecarga (RN-17)
+  maxRequisicoesSimultaneas: Number(process.env.MAX_REQUISICOES_SIMULTANEAS || 200),
+  tamanhoPoolBanco: Number(process.env.DB_POOL_MAX || 20),
+  esperaMaximaConexaoMs: Number(process.env.ESPERA_MAXIMA_CONEXAO_MS || 2000),
+
+  // Janela da Idempotency-Key (RN-08)
+  retencaoIdempotenciaHoras: Number(process.env.IDEMPOTENCIA_RETENCAO_HORAS || 24),
+  intervaloLimpezaIdempotenciaMs: Number(process.env.IDEMPOTENCIA_LIMPEZA_INTERVALO_MS || 10 * 60 * 1000),
+
   // Regras de negócio
   valorMinimoCentavos: 1,
   valorMaximoTransferenciaCentavos: 1_000_000, // R$ 10.000,00

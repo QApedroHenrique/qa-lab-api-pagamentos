@@ -8,7 +8,7 @@ então dá para ir do documento ao código e do relatório de execução ao docu
 A consistência entre este arquivo e a suíte é verificada automaticamente no CI
 (`npm run docs:verificar`).
 
-**Resumo:** 110 casos de teste → 183 execuções (casos com várias entradas usam `test.each`)
+**Resumo:** 114 casos de teste → 187 execuções (casos com várias entradas usam `test.each`)
 \+ 21 requisições / 114 asserções na regressão Postman.
 
 ### Legenda das técnicas (nomenclatura ISTQB CTFL)
@@ -111,6 +111,8 @@ A consistência entre este arquivo e a suíte é verificada automaticamente no C
 | CT-IDE-04 | A ordem dos campos no JSON não muda a identidade da requisição | RN-08 | SE | 🟡 |
 | CT-IDE-05 | Depois de um erro, a mesma chave pode ser usada de novo | RN-08 | TE | 🟡 |
 | CT-IDE-06 | Chaves diferentes geram transferências diferentes | RN-08 | PE | 🟡 |
+| CT-IDE-07 | Chave com mais de 24 h é removida pela limpeza e passa a valer como nova | RN-08 | AVL, SQL | 🟡 |
+| CT-IDE-08 | Chave com menos de 24 h sobrevive à limpeza e continua devolvendo a resposta original | RN-08 | AVL, SQL | 🟡 |
 
 ## Estornos — `tests/funcional/estornos.test.js`
 
@@ -196,6 +198,8 @@ A consistência entre este arquivo e a suíte é verificada automaticamente no C
 | CT-CNC-03 | 5 estornos simultâneos: só 1 é aplicado | RN-09, RN-12 | CNC | 🔴 |
 | CT-CNC-04 | 20 transferências cruzadas simultâneas (A→B e B→A) sem deadlock | RN-12 | CNC | 🔴 |
 | CT-CNC-05 | O mesmo PIX enviado 5 vezes ao mesmo tempo credita uma vez | RN-06, RN-12 | CNC | 🔴 |
+| CT-CNC-06 | Limite de requisições simultâneas atingido → 503 `SERVICO_SOBRECARREGADO` na hora, com `Retry-After`; `/saude` responde; a recusa não grava nada (a mesma chave funciona depois, débito único) | RN-17, RN-08 | CNC, AVL | 🔴 |
+| CT-CNC-07 | Sem conexão livre com o banco no tempo máximo → 503 em vez de espera indefinida, sem detalhe interno | RN-17 | CNC | 🟡 |
 
 ## Consistência de dados (SQL) — `tests/dados/consistencia.test.js`
 
@@ -256,7 +260,7 @@ Fluxo ponta a ponta em que cada requisição usa dados da anterior. Além das as
 | RN-05 Valores em centavos | CT-TRF-10, CT-TRF-11, CT-SEG-07 | — |
 | RN-06 PIX via webhook | CT-PIX-01 a 13, CT-CNC-05, CT-DAD-05 | 03.1–03.4 |
 | RN-07 Transferência | CT-TRF-01 a 13, CT-DAD-03, 04, 07 | 04.1, 04.4 |
-| RN-08 Idempotência | CT-TRF-14, 16, CT-IDE-01 a 06, CT-EST-07, CT-WHK-06, CT-CNC-02 | 04.2, 04.3, 04.5 |
+| RN-08 Idempotência | CT-TRF-14, 16, CT-IDE-01 a 08, CT-EST-07, CT-WHK-06, CT-CNC-02, 06 | 04.2, 04.3, 04.5 |
 | RN-09 Estorno | CT-EST-01 a 07, CT-CNC-03, CT-DAD-03, 04, 07 | 05.1–05.3 |
 | RN-10 Extrato | CT-EXT-01 a 04, CT-EST-02, CT-DAD-01 | 06.1 |
 | RN-11 Webhooks de saída | CT-WHK-01 a 12 | — |
@@ -265,3 +269,4 @@ Fluxo ponta a ponta em que cada requisição usa dados da anterior. Além das as
 | RN-14 Limites técnicos | CT-SEG-06 | — |
 | RN-15 Segredos em produção | CT-SEG-11, 12 | — |
 | RN-16 Destino de webhook (anti-SSRF) | CT-SEG-13 (e CT-WHK-01 a 12 com o host liberado) | — |
+| RN-17 Proteção contra sobrecarga | CT-CNC-06, 07 | — |
