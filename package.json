@@ -37,9 +37,9 @@
   "devDependencies": {
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "jest": "^30.5.2",
-    "jest-html-reporters": "^3.1.7",
+    "jest-html-reporters": "^4.0.0",
     "newman": "^6.2.3",
     "newman-reporter-htmlextra": "^1.23.1"
   },
